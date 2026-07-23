@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\WASHCBAR.Application\WASHCBAR.Application.csproj" />
+    <ProjectReference Include="..\WASHCBAR.Domain\WASHCBAR.Domain.csproj" />
+  </ItemGroup>
+</Project>

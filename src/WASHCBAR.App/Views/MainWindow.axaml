@@ -1,0 +1,99 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:WASHCBAR.App.ViewModels"
+        xmlns:domain="using:WASHCBAR.Domain"
+        x:Class="WASHCBAR.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="WASHCBAR"
+        Width="1050"
+        Height="760"
+        MinWidth="760"
+        MinHeight="600"
+        WindowStartupLocation="CenterScreen">
+  <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,1.6*,Auto,1.6*" RowSpacing="5">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel>
+        <TextBlock FontSize="28" FontWeight="SemiBold" Text="Dev Environment Helper" />
+        <TextBlock Text="{Binding PlatformDescription}" />
+      </StackPanel>
+      <Border Grid.Column="1" Padding="8,5" CornerRadius="6" Background="{Binding OverallStatusColor}">
+        <TextBlock Foreground="White" FontWeight="SemiBold" Text="{Binding OverallStatus}" />
+      </Border>
+    </Grid>
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,220,Auto,220,*,Auto" ColumnSpacing="8">
+      <TextBlock VerticalAlignment="Center" Text="Region" />
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Regions}" SelectedItem="{Binding SelectedRegion}" />
+      <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="Profile" />
+      <ComboBox Grid.Column="3" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" Text="{Binding SelectedProfile}" IsEditable="True" PlaceholderText="Enter or select profile" />
+      <CheckBox Grid.Column="5" VerticalAlignment="Center" Content="Dry run" IsChecked="{Binding DryRun}" />
+    </Grid>
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+      <TextBlock VerticalAlignment="Center" Text="IAM Identity Center Start URL" />
+      <TextBox Grid.Column="1" Text="{Binding SsoStartUrl}" PlaceholderText="https://your-company.awsapps.com/start/" />
+      <Button Grid.Column="2" Content="Create / Configure SSO Profile" Command="{Binding ConfigureSsoProfileCommand}" />
+    </Grid>
+    <Grid Grid.Row="3" RowDefinitions="Auto,*">
+      <Border Background="#24364B" CornerRadius="4,4,0,0" Padding="8,6">
+        <Grid ColumnDefinitions="220,150,*">
+          <TextBlock Foreground="White" FontWeight="SemiBold" Text="Type" />
+          <TextBlock Grid.Column="1" Foreground="White" FontWeight="SemiBold" Text="Status" />
+          <TextBlock Grid.Column="2" Foreground="White" FontWeight="SemiBold" Text="Version / Package" />
+        </Grid>
+      </Border>
+      <ListBox Grid.Row="1" ItemsSource="{Binding StatusItems}" SelectionMode="Multiple" Padding="0" BorderThickness="0">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+          </Style>
+          <Style Selector="ListBoxItem:nth-child(even)">
+            <Setter Property="Background" Value="#101010" />
+          </Style>
+          <Style Selector="ListBoxItem:nth-child(odd)">
+            <Setter Property="Background" Value="#202020" />
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="domain:StatusItem">
+            <Border Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" BorderBrush="#4A4A4A" BorderThickness="1">
+              <Grid ColumnDefinitions="220,150,*" ColumnSpacing="4">
+                <TextBox Padding="6,3" IsReadOnly="True" Text="{Binding Name}" />
+                <Grid Grid.Column="1">
+                  <TextBox Padding="6,3,22,3" IsReadOnly="True" Text="{Binding State}" />
+                  <Border Width="8" Height="16" Margin="0,0,7,0" CornerRadius="2" HorizontalAlignment="Right" VerticalAlignment="Center" IsHitTestVisible="False" Background="{Binding State, Converter={StaticResource CheckStateToBrushConverter}}" />
+                </Grid>
+                <TextBox Grid.Column="2" Padding="6,3" IsReadOnly="True" Text="{Binding Detail}" TextWrapping="Wrap" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Grid>
+    <StackPanel Grid.Row="4" Spacing="4">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBox PlaceholderText="{x:Static vm:MainWindowViewModel.RepositoryUrlPlaceholder}" Text="{Binding RepositoryUrl}" />
+        <Button Grid.Column="1" Margin="4,0,0,0" Content="Test Repository Access" Command="{Binding TestRepositoryCommand}" />
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <WrapPanel Orientation="Horizontal">
+          <Button Margin="0,0,4,4" Content="Run Pre-flight Check" Command="{Binding RunPreflightCommand}" />
+          <Button Margin="0,0,4,4" Content="Install Missing Prerequisites" Command="{Binding InstallMissingCommand}" />
+          <Button Margin="0,0,4,4" Content="Validate AWS Identity" Command="{Binding ValidateIdentityCommand}" />
+          <Button Margin="0,0,4,4" Content="Re-login to AWS SSO" Command="{Binding LoginCommand}" />
+          <Button Margin="0,0,4,4" Content="Inspect Helper" Command="{Binding InspectHelperCommand}" />
+          <Button Margin="0,0,4,4" Content="Configure / Repair Helper" Command="{Binding RepairHelperCommand}" />
+          <Button Margin="0,0,4,4" Content="Verify Setup" Command="{Binding VerifySetupCommand}" />
+          <Button Margin="0,0,4,4" Content="Export Diagnostics" Command="{Binding ExportDiagnosticsCommand}" />
+          <Button Margin="0,0,4,4" Content="Copy Commands" Command="{Binding CopyCommandsCommand}" />
+          <Button Margin="0,0,4,4" Content="Reset View" Command="{Binding ResetViewCommand}" />
+        </WrapPanel>
+        <Button Grid.Column="1" Margin="4,0,4,4" Content="Reset Managed Settings" Command="{Binding ResetManagedSettingsCommand}" />
+        <Button Grid.Column="2" Margin="0,0,0,4" Content="Save Settings" Command="{Binding SaveSettingsCommand}" />
+      </Grid>
+    </StackPanel>
+    <TextBox x:Name="LogOutput" Grid.Row="5" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" FontFamily="Consolas" />
+  </Grid>
+</Window>

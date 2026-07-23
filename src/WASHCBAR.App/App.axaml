@@ -1,0 +1,12 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:WASHCBAR.App"
+             x:Class="WASHCBAR.App.App"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <app:CheckStateToBrushConverter x:Key="CheckStateToBrushConverter" />
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+  </Application.Styles>
+</Application>

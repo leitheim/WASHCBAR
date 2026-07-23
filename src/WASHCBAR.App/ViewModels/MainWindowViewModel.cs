@@ -45,7 +45,8 @@ public sealed partial class MainWindowViewModel(IEnvironmentWorkflow workflow, I
 
     [RelayCommand] private async Task RunPreflightAsync() => await RunBusyAsync(async token =>
     {
-        snapshot = await workflow.PreflightAsync(token); Profiles.Clear(); foreach (string profile in snapshot.Profiles) Profiles.Add(profile); SelectedProfile ??= Profiles.FirstOrDefault();
+        snapshot = await workflow.PreflightAsync(token);
+        RefreshProfiles(snapshot.Profiles);
         SetStatus("Package manager", snapshot.PackageManager is null ? CheckState.Attention : CheckState.Ready, snapshot.PackageManager ?? ManualManagerGuidance(snapshot.Platform.OperatingSystem));
         SetTool("PowerShell 7", "pwsh"); SetTool("Git", "git"); SetTool("AWS CLI", "aws"); SetStatus("AWS profile", Profiles.Count > 0 ? CheckState.Ready : CheckState.Attention, Profiles.Count > 0 ? $"{Profiles.Count} profile(s) found" : "No profiles found in ~/.aws/config");
         OverallStatus = StatusItems.Any(item => item.State is CheckState.Error or CheckState.Attention) ? "Attention Required" : "Ready"; AppendMessage("Pre-flight inspection completed. No state was changed.");
@@ -157,6 +158,13 @@ public sealed partial class MainWindowViewModel(IEnvironmentWorkflow workflow, I
     ];
 
     private async Task WithProfileAsync(Func<string, CancellationToken, Task> operation) { if (!AwsProfileParser.IsSafeName(SelectedProfile)) { AppendMessage("Select a valid AWS profile first."); return; } await RunBusyAsync(token => operation(SelectedProfile!, token)); }
+    private void RefreshProfiles(IReadOnlyList<string> discoveredProfiles)
+    {
+        string? userSelectedProfile = SelectedProfile;
+        Profiles.Clear();
+        foreach (string profile in discoveredProfiles) Profiles.Add(profile);
+        SelectedProfile = userSelectedProfile ?? Profiles.FirstOrDefault();
+    }
     private async Task RunBusyAsync(Func<CancellationToken, Task> operation) { if (IsBusy) return; string previousStatus = OverallStatus; IsBusy = true; OverallStatus = "Setup In Progress"; try { await operation(CancellationToken.None); } catch (Exception ex) { OverallStatus = "Error"; AppendMessage(OutputSanitizer.Sanitize(ex.Message)); } finally { IsBusy = false; if (OverallStatus == "Setup In Progress") OverallStatus = previousStatus; } }
     private void SetTool(string label, string name) { ToolStatus status = snapshot!.Tools[name]; SetStatus(label, status.IsAvailable ? CheckState.Ready : CheckState.Attention, status.Version ?? "Missing"); }
     private void SetStatus(string name, CheckState state, string detail) { int index = StatusItems.ToList().FindIndex(item => item.Name == name); if (index >= 0) StatusItems[index] = new(name, state, OutputSanitizer.Sanitize(detail)); UpdateOverallStatus(); }

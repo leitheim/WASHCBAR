@@ -12,6 +12,9 @@ TestResults/
 coverage/
 artifacts/
 publish/
+!Publish/
+!Publish/*.ps1
+!Publish/*.bat
 *.nupkg
 *.snupkg
 .DS_Store

@@ -40,7 +40,7 @@
           <TextBlock Grid.Column="2" Foreground="White" FontWeight="SemiBold" Text="Version / Package" />
         </Grid>
       </Border>
-      <ListBox Grid.Row="1" ItemsSource="{Binding StatusItems}" SelectionMode="Multiple" Padding="0" BorderThickness="0">
+      <ListBox Grid.Row="1" ItemsSource="{Binding StatusItems}" SelectionMode="Multiple" Padding="0" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Visible" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.AllowAutoHide="False">
         <ListBox.Styles>
           <Style Selector="ListBoxItem">
             <Setter Property="Padding" Value="0" />

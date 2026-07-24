@@ -25,6 +25,26 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(["team-b"], workflow.ValidatedProfiles);
     }
 
+    [Fact]
+    public void EditableFieldsStartWithVisibleReplaceableDefaults()
+    {
+        MainWindowViewModel viewModel = CreateViewModel(new TestEnvironmentWorkflow());
+
+        Assert.Equal(MainWindowViewModel.DefaultSsoStartUrl, viewModel.SsoStartUrl);
+        Assert.Equal(MainWindowViewModel.RepositoryUrlPlaceholder, viewModel.RepositoryUrl);
+        Assert.Equal(@"C:\git\<YourValue>", viewModel.LocalRepositoryPath);
+    }
+
+    [Fact]
+    public async Task PreflightExplainsWhyMicrosoftAppInstallerMayBeMissing()
+    {
+        MainWindowViewModel viewModel = CreateViewModel(new TestEnvironmentWorkflow(null));
+
+        await viewModel.RunPreflightCommand.ExecuteAsync(null);
+
+        Assert.Contains("Windows Sandbox, Windows Server, or older/customized enterprise and VM images", viewModel.Output, StringComparison.Ordinal);
+    }
+
     private static MainWindowViewModel CreateViewModel(TestEnvironmentWorkflow workflow) => new(
         workflow,
         new TestProcessRunner(),
@@ -36,15 +56,16 @@ public sealed class MainWindowViewModelTests
         new TestUserSettingsStore(),
         new(null, null));
 
-    private sealed class TestEnvironmentWorkflow : IEnvironmentWorkflow
+    private sealed class TestEnvironmentWorkflow(string? packageManager = "winget") : IEnvironmentWorkflow
     {
         public List<string> ValidatedProfiles { get; } = [];
 
         public Task<PreflightSnapshot> PreflightAsync(CancellationToken cancellationToken) => Task.FromResult(new PreflightSnapshot(
             new(OperatingSystemKind.Windows, "x64"),
-            "winget",
+            packageManager,
             new Dictionary<string, ToolStatus>
             {
+                ["winget"] = new("winget", packageManager is not null, packageManager is null ? null : "1"),
                 ["pwsh"] = new("pwsh", true, "7"),
                 ["git"] = new("git", true, "2"),
                 ["aws"] = new("aws", true, "2"),
@@ -63,6 +84,7 @@ public sealed class MainWindowViewModelTests
         public Task<ProcessResult> LoginAsync(string profile, bool dryRun, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<ProcessResult> ConfigureSsoAsync(string profile, bool dryRun, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<ProcessResult> TestRepositoryAsync(string url, string region, bool dryRun, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<ProcessResult>> CloneRepositoryAsync(string url, string region, string localPath, bool dryRun, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class TestProcessRunner : ISafeProcessRunner

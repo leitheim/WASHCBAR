@@ -80,9 +80,33 @@ public static partial class CodeCommitUrlValidator
     }
 }
 
+public static class LocalRepositoryPathValidator
+{
+    public static bool TryNormalize(string? value, out string normalizedPath)
+    {
+        normalizedPath = string.Empty;
+        if (string.IsNullOrWhiteSpace(value) || value.Contains("<YourValue>", StringComparison.Ordinal)) return false;
+        try
+        {
+            if (!Path.IsPathFullyQualified(value)) return false;
+            string fullPath = Path.GetFullPath(value);
+            string root = Path.GetPathRoot(fullPath) ?? string.Empty;
+            if (string.Equals(Path.TrimEndingDirectorySeparator(fullPath), Path.TrimEndingDirectorySeparator(root), StringComparison.OrdinalIgnoreCase)) return false;
+            normalizedPath = fullPath;
+            return true;
+        }
+        catch (ArgumentException) { return false; }
+        catch (NotSupportedException) { return false; }
+    }
+}
+
 public static partial class CommandFactory
 {
     private static readonly string[] GitHelperSettingNames = ["helper", "UseHttpPath", "interactive", "provider"];
+    private const string OfficialAppInstallerBundleUrl = "https://aka.ms/getwinget";
+    private const string OfficialPowerShellInstallerUrl = "https://aka.ms/powershell-release?tag=stable&os=win&arch=x64";
+    private const string OfficialGitInstallerUrl = "https://github.com/git-for-windows/git/releases/latest/download/Git-64-bit.exe";
+    private const string OfficialAwsCliInstallerUrl = "https://awscli.amazonaws.com/AWSCLIV2.msi";
 
     [GeneratedRegex("^[a-z]{2}(?:-gov)?-[a-z]+-\\d$")]
     private static partial Regex RegionPattern();
@@ -106,6 +130,17 @@ public static partial class CommandFactory
     public static ProcessCommand RemoveGcmProvider(string region) => new("git", ["config", "--global", "--unset-all", $"credential.{CodeCommitHost(region)}.provider"]);
     public static IReadOnlyList<ProcessCommand> ResetGitHelper(string region) => GitHelperSettingNames.Select(setting => new ProcessCommand("git", ["config", "--global", "--unset-all", $"credential.{CodeCommitHost(region)}.{setting}"])).ToArray();
     public static ProcessCommand RepositoryTest(string url, string region) => CodeCommitUrlValidator.IsValid(url, region) ? new("git", ["ls-remote", url]) : throw new ArgumentException("Repository URL is not valid for the selected region.", nameof(url));
+    public static ProcessCommand CloneRepository(string url, string region, string localPath)
+    {
+        if (!CodeCommitUrlValidator.IsValid(url, region)) throw new ArgumentException("Repository URL is not valid for the selected region.", nameof(url));
+        if (!LocalRepositoryPathValidator.TryNormalize(localPath, out string normalizedPath)) throw new ArgumentException("Local repository path must be an absolute, non-root path without the <YourValue> placeholder.", nameof(localPath));
+        return new("git", ["clone", url, normalizedPath]);
+    }
+    public static ProcessCommand RepositoryStatus(string localPath)
+    {
+        if (!LocalRepositoryPathValidator.TryNormalize(localPath, out string normalizedPath)) throw new ArgumentException("Local repository path must be an absolute, non-root path without the <YourValue> placeholder.", nameof(localPath));
+        return new("git", ["-C", normalizedPath, "status", "--short", "--branch"]);
+    }
 
     public static IReadOnlyList<ProcessCommand> InstallCommands(OperatingSystemKind os, string manager, IEnumerable<string> missing) => missing.Select(tool => (os, manager, tool) switch
     {
@@ -119,6 +154,53 @@ public static partial class CommandFactory
         (OperatingSystemKind.Linux, "dnf" or "pacman" or "zypper", _) => new(manager, ["install", tool == "pwsh" ? "powershell" : tool == "aws" ? "aws-cli" : tool], true),
         _ => throw new InvalidOperationException($"No approved installation is available for {tool} using {manager}."),
     }).ToArray();
+
+    public static ProcessCommand InstallMicrosoftAppInstaller()
+        => PowerShellInstallCommand("Microsoft App Installer", OfficialAppInstallerBundleUrl, "Microsoft.DesktopAppInstaller.msixbundle", "Add-AppxPackage -Path $installer");
+
+    public static IReadOnlyList<ProcessCommand> InstallWindowsPrerequisitesWithoutAppInstaller(IEnumerable<string> missing, string architecture)
+    {
+        if (!architecture.Equals("X64", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Direct Windows prerequisite installation is currently available only for x64 machines.");
+        }
+
+        return missing.Select(tool => tool switch
+        {
+            "pwsh" => PowerShellInstallCommand("PowerShell", OfficialPowerShellInstallerUrl, "PowerShell.msi", MsiInstallScript()),
+            "git" => PowerShellInstallCommand("Git", OfficialGitInstallerUrl, "Git-64-bit.exe", ExeInstallScript()),
+            "aws" => PowerShellInstallCommand("AWS CLI", OfficialAwsCliInstallerUrl, "AWSCLIV2.msi", MsiInstallScript()),
+            _ => throw new InvalidOperationException($"No direct Windows installation is available for {tool}."),
+        }).ToArray();
+    }
+
+    private static ProcessCommand PowerShellInstallCommand(string product, string source, string fileName, string installCommand)
+    {
+        string script = $$"""
+            $ErrorActionPreference = 'Stop'
+            $installer = Join-Path ([System.IO.Path]::GetTempPath()) '{{fileName}}'
+            try {
+                Invoke-WebRequest -Uri '{{source}}' -OutFile $installer
+                $signature = Get-AuthenticodeSignature -LiteralPath $installer
+                if ($signature.Status -ne 'Valid') { throw 'The {{product}} installer signature is not valid.' }
+                {{installCommand}}
+            }
+            finally {
+                if (Test-Path -LiteralPath $installer) { Remove-Item -LiteralPath $installer -Force }
+            }
+            """;
+        return new ProcessCommand("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], true);
+    }
+
+    private static string MsiInstallScript() => """
+        $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', $installer, '/qn', '/norestart') -Wait -PassThru
+        if ($process.ExitCode -notin @(0, 3010)) { throw "Installer failed with exit code $($process.ExitCode)." }
+        """;
+
+    private static string ExeInstallScript() => """
+        $process = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT', '/NORESTART') -Wait -PassThru
+        if ($process.ExitCode -ne 0) { throw "Installer failed with exit code $($process.ExitCode)." }
+        """;
 
     private static string ValidateProfile(string value) => AwsProfileParser.IsSafeName(value) ? value : throw new ArgumentException("Invalid AWS profile name.");
     private static string QuoteForGitShell(string executable)

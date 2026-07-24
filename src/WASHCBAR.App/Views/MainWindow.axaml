@@ -29,7 +29,7 @@
     </Grid>
     <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
       <TextBlock VerticalAlignment="Center" Text="IAM Identity Center Start URL" />
-      <TextBox Grid.Column="1" Text="{Binding SsoStartUrl}" PlaceholderText="https://your-company.awsapps.com/start/" />
+      <TextBox Grid.Column="1" Text="{Binding SsoStartUrl}" />
       <Button Grid.Column="2" Content="Create / Configure SSO Profile" Command="{Binding ConfigureSsoProfileCommand}" />
     </Grid>
     <Grid Grid.Row="3" RowDefinitions="Auto,*">
@@ -74,8 +74,12 @@
     </Grid>
     <StackPanel Grid.Row="4" Spacing="4">
       <Grid ColumnDefinitions="*,Auto">
-        <TextBox PlaceholderText="{x:Static vm:MainWindowViewModel.RepositoryUrlPlaceholder}" Text="{Binding RepositoryUrl}" />
+        <TextBox Text="{Binding RepositoryUrl}" />
         <Button Grid.Column="1" Margin="4,0,0,0" Content="Test Repository Access" Command="{Binding TestRepositoryCommand}" />
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBox Text="{Binding LocalRepositoryPath}" />
+        <Button Grid.Column="1" Margin="4,0,0,0" Content="Clone Repository" Command="{Binding CloneRepositoryCommand}" />
       </Grid>
       <Grid ColumnDefinitions="*,Auto,Auto">
         <WrapPanel Orientation="Horizontal">

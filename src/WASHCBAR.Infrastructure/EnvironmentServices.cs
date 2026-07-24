@@ -9,7 +9,8 @@ public sealed class PlatformService(ISafeProcessRunner processRunner) : IPlatfor
 {
     public PlatformInfo GetCurrent() => new(
         OperatingSystem.IsWindows() ? OperatingSystemKind.Windows : OperatingSystem.IsMacOS() ? OperatingSystemKind.MacOS : OperatingSystem.IsLinux() ? OperatingSystemKind.Linux : OperatingSystemKind.Unknown,
-        RuntimeInformation.OSArchitecture.ToString());
+        RuntimeInformation.OSArchitecture.ToString(),
+        OperatingSystem.IsWindows() && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
 
     public async Task<ToolStatus> DetectToolAsync(string executable, CancellationToken cancellationToken)
     {

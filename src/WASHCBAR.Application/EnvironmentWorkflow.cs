@@ -13,6 +13,7 @@ public interface IEnvironmentWorkflow
     Task<ProcessResult> LoginAsync(string profile, bool dryRun, CancellationToken cancellationToken);
     Task<ProcessResult> ConfigureSsoAsync(string profile, bool dryRun, CancellationToken cancellationToken);
     Task<ProcessResult> TestRepositoryAsync(string url, string region, bool dryRun, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ProcessResult>> CloneRepositoryAsync(string url, string region, string localPath, bool dryRun, CancellationToken cancellationToken);
 }
 
 public sealed class EnvironmentWorkflow(IPlatformService platform, IAwsProfileSource profiles, ISafeProcessRunner runner, IExecutableLocator executableLocator) : IEnvironmentWorkflow
@@ -83,6 +84,13 @@ public sealed class EnvironmentWorkflow(IPlatformService platform, IAwsProfileSo
     public Task<ProcessResult> LoginAsync(string profile, bool dryRun, CancellationToken cancellationToken) => runner.RunAsync(CommandFactory.AwsSsoLogin(profile), dryRun, cancellationToken);
     public Task<ProcessResult> ConfigureSsoAsync(string profile, bool dryRun, CancellationToken cancellationToken) => runner.RunAsync(CommandFactory.AwsConfigureSso(profile), dryRun, cancellationToken);
     public Task<ProcessResult> TestRepositoryAsync(string url, string region, bool dryRun, CancellationToken cancellationToken) => runner.RunAsync(CommandFactory.RepositoryTest(url, region), dryRun, cancellationToken);
+    public async Task<IReadOnlyList<ProcessResult>> CloneRepositoryAsync(string url, string region, string localPath, bool dryRun, CancellationToken cancellationToken)
+    {
+        ProcessResult clone = await runner.RunAsync(CommandFactory.CloneRepository(url, region, localPath), dryRun, cancellationToken).ConfigureAwait(false);
+        if (dryRun || clone.ExitCode != 0) return [clone];
+        ProcessResult status = await runner.RunAsync(CommandFactory.RepositoryStatus(localPath), false, cancellationToken).ConfigureAwait(false);
+        return [clone, status];
+    }
 }
 
 public static class PackageManagerSelector

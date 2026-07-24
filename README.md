@@ -12,6 +12,8 @@ Choose **Save Settings** to explicitly save the current IAM Identity Center Star
 
 Use **Reset View** to clear the on-screen log and check results without changing the machine. **Reset Managed Settings** requires confirmation and deletes only WASHCBAR's saved local values plus the selected region's host-specific CodeCommit Git helper values; it does not uninstall tools or modify AWS profiles or SSO sessions.
 
+Enter a CodeCommit repository URL and a full local destination path to use **Clone Repository**. The application confirms the write before running `git clone`, then runs `git status --short --branch` in the newly cloned repository. The default text values contain `<YourValue>` and must be replaced before the action can run.
+
 ## Quick start
 
 Prerequisites: the .NET 10 SDK and a supported Windows, macOS, or Linux desktop.
@@ -28,6 +30,7 @@ See `docs/` for architecture, development, testing, security, AI workflow, and r
 ## Current limitations
 
 - Linux package installation may require elevation; WASHCBAR does not assume `sudo` can run non-interactively.
-- Homebrew and Microsoft App Installer must be installed manually when absent.
+- On Windows 11, WASHCBAR can install Microsoft App Installer from Microsoft's official `aka.ms/getwinget` source after confirmation. If it remains unavailable, it can still install supported x64 PowerShell, Git, and AWS CLI prerequisites from their official signed installers; the App Installer check remains **Attention Required** or **Error**.
+- Homebrew must be installed manually when absent.
 - SSO login opens the AWS CLI interactively and depends on its browser flow.
 - Repository tests use only `git ls-remote`; no repository is cloned or modified.

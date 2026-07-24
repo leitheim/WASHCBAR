@@ -4,7 +4,7 @@ public enum OperatingSystemKind { Windows, MacOS, Linux, Unknown }
 public enum OverallStatus { Ready, AttentionRequired, Error, SetupInProgress }
 public enum CheckState { NotChecked, Ready, Attention, Error, Skipped }
 
-public sealed record PlatformInfo(OperatingSystemKind OperatingSystem, string Architecture);
+public sealed record PlatformInfo(OperatingSystemKind OperatingSystem, string Architecture, bool IsWindows11 = false);
 public sealed record StatusItem(string Name, CheckState State, string Detail);
 public sealed record ToolStatus(string Name, bool IsAvailable, string? Version);
 public sealed record AwsIdentity(string AccountId, string Arn);

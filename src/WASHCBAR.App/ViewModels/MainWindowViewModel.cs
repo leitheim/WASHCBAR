@@ -105,7 +105,12 @@ public sealed partial class MainWindowViewModel(IEnvironmentWorkflow workflow, I
             for (int index = 0; index < commands.Count; index++)
             {
                 ProcessCommand command = commands[index];
-                ProcessResult result = await runner.RunAsync(command, DryRun, token);
+                ProcessResult result;
+                try { result = await runner.RunAsync(command, DryRun, token); }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    result = new(command, null, string.Empty, OutputSanitizer.Sanitize(exception.Message), TimeSpan.Zero, false);
+                }
                 Append(result);
                 appInstallerFailed |= index == 0 && appInstallerMissing && !result.WasDryRun && result.ExitCode != 0;
             }

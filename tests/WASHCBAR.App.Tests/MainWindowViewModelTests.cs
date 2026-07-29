@@ -45,9 +45,22 @@ public sealed class MainWindowViewModelTests
         Assert.Contains("Windows Sandbox, Windows Server, or older/customized enterprise and VM images", viewModel.Output, StringComparison.Ordinal);
     }
 
-    private static MainWindowViewModel CreateViewModel(TestEnvironmentWorkflow workflow) => new(
+    [Fact]
+    public async Task InstallMissingKeepsInstallingRemainingToolsWhenAnEarlierOneThrows()
+    {
+        var runner = new ThrowingThenSucceedingProcessRunner();
+        MainWindowViewModel viewModel = CreateViewModel(new TestEnvironmentWorkflow(toolsAvailable: false), runner);
+        await viewModel.RunPreflightCommand.ExecuteAsync(null);
+
+        await viewModel.InstallMissingCommand.ExecuteAsync(null);
+
+        Assert.Equal(3, runner.AttemptCount);
+        Assert.Contains("Approved executable is blocked by local policy", viewModel.Output, StringComparison.Ordinal);
+    }
+
+    private static MainWindowViewModel CreateViewModel(TestEnvironmentWorkflow workflow, ISafeProcessRunner? runner = null) => new(
         workflow,
-        new TestProcessRunner(),
+        runner ?? new TestProcessRunner(),
         new TestDiagnosticsExporter(),
         new TestUserInteractionService(),
         new TestPlatformService(),
@@ -56,7 +69,7 @@ public sealed class MainWindowViewModelTests
         new TestUserSettingsStore(),
         new(null, null));
 
-    private sealed class TestEnvironmentWorkflow(string? packageManager = "winget") : IEnvironmentWorkflow
+    private sealed class TestEnvironmentWorkflow(string? packageManager = "winget", bool toolsAvailable = true) : IEnvironmentWorkflow
     {
         public List<string> ValidatedProfiles { get; } = [];
 
@@ -66,9 +79,9 @@ public sealed class MainWindowViewModelTests
             new Dictionary<string, ToolStatus>
             {
                 ["winget"] = new("winget", packageManager is not null, packageManager is null ? null : "1"),
-                ["pwsh"] = new("pwsh", true, "7"),
-                ["git"] = new("git", true, "2"),
-                ["aws"] = new("aws", true, "2"),
+                ["pwsh"] = new("pwsh", toolsAvailable, toolsAvailable ? "7" : null),
+                ["git"] = new("git", toolsAvailable, toolsAvailable ? "2" : null),
+                ["aws"] = new("aws", toolsAvailable, toolsAvailable ? "2" : null),
             },
             ["team-a", "team-b"]));
 
@@ -90,6 +103,18 @@ public sealed class MainWindowViewModelTests
     private sealed class TestProcessRunner : ISafeProcessRunner
     {
         public Task<ProcessResult> RunAsync(ProcessCommand command, bool dryRun, CancellationToken cancellationToken) => Task.FromResult(Result(command.Executable));
+    }
+
+    private sealed class ThrowingThenSucceedingProcessRunner : ISafeProcessRunner
+    {
+        public int AttemptCount { get; private set; }
+
+        public Task<ProcessResult> RunAsync(ProcessCommand command, bool dryRun, CancellationToken cancellationToken)
+        {
+            AttemptCount++;
+            if (AttemptCount == 1) throw new UnauthorizedAccessException("Approved executable is blocked by local policy.");
+            return Task.FromResult(Result(command.Executable));
+        }
     }
 
     private sealed class TestDiagnosticsExporter : IDiagnosticsExporter
